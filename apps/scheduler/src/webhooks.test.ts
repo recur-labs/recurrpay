@@ -14,6 +14,7 @@ const endpoint: WebhookEndpoint = {
 const event: Event = {
   id: "evt_1",
   type: "invoice.paid",
+  merchantId: "mrc_1",
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
   data: { invoiceId: "in_1" },
 };
@@ -117,5 +118,10 @@ describe("subscribers", () => {
     expect(subscribers([endpoint, inactive, other], event).map((e) => e.id)).toEqual([
       "whk_1",
     ]);
+  });
+
+  it("never routes one merchant's event to another merchant's endpoint", () => {
+    const foreign = { ...endpoint, id: "whk_4", merchantId: "mrc_2" };
+    expect(subscribers([foreign, endpoint], event).map((e) => e.id)).toEqual(["whk_1"]);
   });
 });

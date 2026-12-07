@@ -206,3 +206,134 @@ describe("webhooks", () => {
     expect(response.statusCode).toBe(422);
   });
 });
+
+async function subscribe(planId: string) {
+  return app.inject({
+    method: "POST",
+    url: "/v1/subscriptions",
+    headers: auth,
+    payload: { planId, payerAccount: PAYER, payeeAccount: PAYEE },
+  });
+}
+
+describe("dashboard", () => {
+  it("serves the dashboard page without a key, with a strict CSP", async () => {
+    const response = await app.inject({ method: "GET", url: "/dashboard" });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/html");
+    expect(response.headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(response.body).toContain("Recur");
+  });
+
+  it("redirects the root to the dashboard", async () => {
+    const response = await app.inject({ method: "GET", url: "/" });
+    expect(response.statusCode).toBe(302);
+    expect(response.headers.location).toBe("/dashboard");
+  });
+});
+
+describe("listing and stats", () => {
+  it("lists subscriptions with an optional status filter", async () => {
+    const plan = (await createPlan()).json();
+    await subscribe(plan.id);
+    const second = (await subscribe(plan.id)).json();
+    await app.inject({ method: "POST", url: `/v1/subscriptions/${second.id}/cancel`, headers: auth });
+
+    const all = await app.inject({ method: "GET", url: "/v1/subscriptions", headers: auth });
+    expect(all.json().data).toHaveLength(2);
+    expect(all.json().data[0]).toMatchObject({ planName: "Pro monthly" });
+
+    const canceled = await app.inject({
+      method: "GET",
+      url: "/v1/subscriptions?status=canceled",
+      headers: auth,
+    });
+    expect(canceled.json().data.map((s: { id: string }) => s.id)).toEqual([second.id]);
+
+    const bad = await app.inject({ method: "GET", url: "/v1/subscriptions?status=nope", headers: auth });
+    expect(bad.statusCode).toBe(422);
+  });
+
+  it("reports MRR per asset, normalised to a month", async () => {
+    const monthly = (await createPlan({ amount: "10" })).json();
+    const yearly = (
+      await createPlan({ name: "Pro yearly", amount: "120", cycle: { interval: "year", intervalCount: 1 } })
+    ).json();
+    await subscribe(monthly.id);
+    await subscribe(yearly.id);
+
+    const stats = (await app.inject({ method: "GET", url: "/v1/stats", headers: auth })).json();
+    expect(stats.subscriptions).toMatchObject({ active: 2, total: 2 });
+    expect(stats.plans).toEqual({ active: 2, total: 2 });
+    expect(stats.mrr).toEqual([
+      { asset: { code: "USDC", issuer: USDC_ISSUER }, amount: "20.0000000" },
+    ]);
+    expect(stats.collectionRate).toBeNull();
+  });
+
+  it("never shows one merchant another merchant's data", async () => {
+    const plan = (await createPlan()).json();
+    await subscribe(plan.id);
+    const other = buildServer({ stores, clock, apiKeys: new Map([["sk_other", "mrc_2"]]) });
+    const headers = { "x-api-key": "sk_other" };
+    expect((await other.inject({ method: "GET", url: "/v1/subscriptions", headers })).json().data).toEqual([]);
+    expect((await other.inject({ method: "GET", url: "/v1/events", headers })).json().data).toEqual([]);
+    expect((await other.inject({ method: "GET", url: "/v1/stats", headers })).json().subscriptions.total).toBe(0);
+  });
+});
+
+describe("plan archiving", () => {
+  it("archives a plan and refuses new subscriptions to it", async () => {
+    const plan = (await createPlan()).json();
+    const archived = await app.inject({ method: "POST", url: `/v1/plans/${plan.id}/archive`, headers: auth });
+    expect(archived.json()).toMatchObject({ active: false });
+    expect((await subscribe(plan.id)).statusCode).toBe(409);
+    const again = await app.inject({ method: "POST", url: `/v1/plans/${plan.id}/archive`, headers: auth });
+    expect(again.statusCode).toBe(409);
+  });
+});
+
+describe("idempotency keys", () => {
+  it("replays the original response for a retried request", async () => {
+    const headers = { ...auth, "idempotency-key": "create-pro-1" };
+    const payload = {
+      name: "Pro monthly",
+      amount: "10",
+      asset: { code: "USDC", issuer: USDC_ISSUER },
+      cycle: { interval: "month", intervalCount: 1 },
+    };
+    const first = await app.inject({ method: "POST", url: "/v1/plans", headers, payload });
+    const second = await app.inject({ method: "POST", url: "/v1/plans", headers, payload });
+    expect(second.statusCode).toBe(201);
+    expect(second.headers["idempotent-replayed"]).toBe("true");
+    expect(second.json().id).toBe(first.json().id);
+    expect(await stores.plans.list("mrc_1")).toHaveLength(1);
+  });
+
+  it("rejects a reused key with a different body", async () => {
+    const headers = { ...auth, "idempotency-key": "k" };
+    const base = {
+      amount: "10",
+      asset: { code: "USDC", issuer: USDC_ISSUER },
+      cycle: { interval: "month", intervalCount: 1 },
+    };
+    await app.inject({ method: "POST", url: "/v1/plans", headers, payload: { ...base, name: "A" } });
+    const reused = await app.inject({ method: "POST", url: "/v1/plans", headers, payload: { ...base, name: "B" } });
+    expect(reused.statusCode).toBe(422);
+    expect(reused.json().error).toBe("idempotency_key_reused");
+  });
+});
+
+describe("webhook listing", () => {
+  it("lists endpoints without ever returning the secret", async () => {
+    await app.inject({
+      method: "POST",
+      url: "/v1/webhooks",
+      headers: auth,
+      payload: { url: "https://merchant.example/hooks", types: ["invoice.paid"] },
+    });
+    const list = (await app.inject({ method: "GET", url: "/v1/webhooks", headers: auth })).json();
+    expect(list.data).toHaveLength(1);
+    expect(list.data[0]).not.toHaveProperty("secret");
+  });
+});

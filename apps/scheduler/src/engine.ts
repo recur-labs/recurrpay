@@ -110,7 +110,7 @@ async function chargeSubscription(
         plan.amount,
       ),
     );
-    await emit(deps, "invoice.created", { invoiceId: invoice.id, subscription: subscription.id });
+    await emit(deps, plan, "invoice.created", { invoiceId: invoice.id, subscription: subscription.id });
   }
 
   const result = await deps.executor.execute({
@@ -144,7 +144,7 @@ async function chargeSubscription(
       nextAttemptAt: undefined,
       failureCount: 0,
     });
-    await emit(deps, "invoice.paid", {
+    await emit(deps, plan, "invoice.paid", {
       invoiceId: invoice.id,
       subscription: subscription.id,
       txHash: result.txHash,
@@ -168,7 +168,7 @@ async function chargeSubscription(
       nextAttemptAt: retryAt,
       failureCount: attempts,
     });
-    await emit(deps, "subscription.past_due", {
+    await emit(deps, plan, "subscription.past_due", {
       subscription: subscription.id,
       invoiceId: invoice.id,
       retryAt: retryAt.toISOString(),
@@ -180,7 +180,7 @@ async function chargeSubscription(
       canceledAt: now,
       failureCount: attempts,
     });
-    await emit(deps, "invoice.failed", {
+    await emit(deps, plan, "invoice.failed", {
       invoiceId: invoice.id,
       subscription: subscription.id,
       reason: result.code,
@@ -190,10 +190,16 @@ async function chargeSubscription(
   return "failed";
 }
 
-async function emit(deps: EngineDeps, type: EventType, data: unknown): Promise<void> {
+async function emit(
+  deps: EngineDeps,
+  plan: Plan,
+  type: EventType,
+  data: unknown,
+): Promise<void> {
   const event: Event = {
     id: newId("evt"),
     type,
+    merchantId: plan.merchantId,
     createdAt: deps.clock.now(),
     data,
   };

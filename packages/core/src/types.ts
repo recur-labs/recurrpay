@@ -76,6 +76,8 @@ export type EventType =
 export interface Event<T = unknown> {
   readonly id: string;
   readonly type: EventType;
+  /** Merchant that owns the resource. Events and webhooks never cross tenants. */
+  readonly merchantId: string;
   readonly createdAt: Date;
   readonly data: T;
 }
