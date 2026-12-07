@@ -48,9 +48,11 @@ alternatives that were rejected.
 | Signed webhooks with retry | working, tested |
 | SEP-41 `transfer_from` executor | exercised on testnet: [approve](https://stellar.expert/explorer/testnet/tx/03375010efa6109bc38b3954b6d3348a8e559739e7956eb7dfa77ed81ccd94d6) + 3 charges — [`e7fb4a7e`](https://stellar.expert/explorer/testnet/tx/e7fb4a7ef0c8dd762bd180442c69008293e3813468e26d0e54ea55af8d986c9f), [`187c0dea`](https://stellar.expert/explorer/testnet/tx/187c0dea954f7d85e9181f30e909cf4e2f3d7a5c50be2a31a551da023bd8164d), [`e1f6bf20`](https://stellar.expert/explorer/testnet/tx/e1f6bf20505d5f74d8854ea0793a6881af687191ead10e7306d6ea5d9a937b56) — see [quickstart](docs/quickstart.md) |
 | Storage | in-memory only — Postgres adapter is [#1](../../issues) |
-| Merchant dashboard | not started |
+| Tenant isolation: events and webhooks scoped per merchant | working, tested |
+| Idempotency keys on every write endpoint | working, tested |
+| Merchant dashboard (MRR, subscribers, invoices, webhooks) | working — served at `/dashboard` |
 
-66 tests pass on a clean checkout. Nothing here has handled real money yet.
+79 tests pass on a clean checkout. Nothing here has handled real money yet.
 
 ## Quick start
 
@@ -58,10 +60,26 @@ Requires Node 20+ and pnpm 10+.
 
 ```bash
 pnpm install
-pnpm test          # 66 tests, no network or database needed
+pnpm test          # 79 tests, no network or database needed
 pnpm typecheck
 pnpm dev:api       # http://localhost:3000, mock executor, in-memory stores
 ```
+
+### Merchant dashboard
+
+Open <http://localhost:3000/dashboard> and paste `sk_test_local`. To see it
+with realistic data, start the API with `RECUR_DEMO=true pnpm dev:api`: it
+creates three plans and twelve subscribers, then replays four months of
+billing through the real engine against the mock executor, so the dashboard
+shows paid charges, retries and a dunned subscriber.
+
+The dashboard is one dependency-free HTML file
+([`apps/api/src/public/dashboard.html`](apps/api/src/public/dashboard.html))
+that talks to the same public API any integration uses. It shows MRR
+normalised per asset, collection rate, subscribers with cancel, plans with
+create and archive, invoices linked to their transaction on Stellar Expert,
+the event feed, and webhook endpoints. It is served with a strict
+Content-Security-Policy and renders API data through `textContent` only.
 
 Create a plan and a subscription against the local server:
 
@@ -98,12 +116,22 @@ Every amount is a `bigint` of stroops. No float ever touches a balance.
 | --- | --- | --- |
 | `POST` | `/v1/plans` | create a plan |
 | `GET` | `/v1/plans` | list your plans |
+| `POST` | `/v1/plans/:id/archive` | stop new sign-ups and billing on a plan |
+| `GET` | `/v1/subscriptions` | list subscriptions (`?status=active` …) |
 | `POST` | `/v1/subscriptions` | subscribe a payer to a plan |
 | `GET` | `/v1/subscriptions/:id` | read a subscription |
 | `POST` | `/v1/subscriptions/:id/cancel` | cancel |
 | `GET` | `/v1/subscriptions/:id/invoices` | invoice history |
+| `GET` | `/v1/invoices` | all invoices, newest first |
+| `GET` | `/v1/stats` | MRR per asset, subscriber counts, collection rate |
 | `POST` | `/v1/webhooks` | register an endpoint (secret returned once) |
-| `GET` | `/v1/events` | recent events |
+| `GET` | `/v1/webhooks` | list endpoints (secrets never returned) |
+| `GET` | `/v1/events` | your recent events (`?type=invoice.paid`) |
+
+Every `POST` accepts an `Idempotency-Key` header. Retrying with the same key
+and body returns the original response (`Idempotent-Replayed: true`) instead
+of creating a second plan or subscription; reusing a key with a different
+body is rejected with `422 idempotency_key_reused`.
 
 Webhooks are signed `HMAC-SHA256(secret, "<timestamp>.<body>")` in the
 `Recur-Signature` header; `verify()` in `apps/scheduler/src/webhooks.ts` is the

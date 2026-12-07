@@ -57,6 +57,8 @@ being stored.
 - **The period does not advance on failure.** A missed charge stays visible.
 - **The engine never signs for a payer.** It spends inside a SEP-41 allowance
   the payer granted, or it fails (ADR 0001).
+- **Every event belongs to one merchant.** Events carry `merchantId`; the event
+  store is read per merchant and webhooks only match the owner's endpoints.
 - **Events are persisted before delivery is attempted.** A webhook that never
   arrives is recoverable through `/v1/events`.
 
@@ -64,5 +66,6 @@ being stored.
 
 Durable storage, a webhook outbox, multi-instance scheduler locking, usage-based
 pricing, plan upgrades through the API (the proration maths exists and is
-tested; the endpoint does not), and a dashboard. Each is an open issue rather
+tested; the endpoint does not). The merchant dashboard has since shipped at
+`/dashboard`. Each remaining item is an open issue rather
 than a hidden gap.
