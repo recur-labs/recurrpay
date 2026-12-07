@@ -9,6 +9,7 @@ export default defineConfig({
     // without a build step. `pnpm build` still resolves through dist.
     alias: [
       { find: /^@recur\/core$/, replacement: src("./packages/core/src/index.ts") },
+      { find: /^@recur\/postgres$/, replacement: src("./packages/postgres/src/index.ts") },
       { find: /^@recur\/ledger$/, replacement: src("./packages/ledger/src/index.ts") },
       { find: /^@recur\/stellar$/, replacement: src("./packages/stellar/src/index.ts") },
       { find: /^@recur\/scheduler$/, replacement: src("./apps/scheduler/src/index.ts") },

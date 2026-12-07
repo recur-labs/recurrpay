@@ -47,12 +47,12 @@ alternatives that were rejected.
 | Double-entry ledger with balance invariants | working, tested |
 | Signed webhooks with retry | working, tested |
 | SEP-41 `transfer_from` executor | exercised on testnet: [approve](https://stellar.expert/explorer/testnet/tx/03375010efa6109bc38b3954b6d3348a8e559739e7956eb7dfa77ed81ccd94d6) + 3 charges — [`e7fb4a7e`](https://stellar.expert/explorer/testnet/tx/e7fb4a7ef0c8dd762bd180442c69008293e3813468e26d0e54ea55af8d986c9f), [`187c0dea`](https://stellar.expert/explorer/testnet/tx/187c0dea954f7d85e9181f30e909cf4e2f3d7a5c50be2a31a551da023bd8164d), [`e1f6bf20`](https://stellar.expert/explorer/testnet/tx/e1f6bf20505d5f74d8854ea0793a6881af687191ead10e7306d6ea5d9a937b56) — see [quickstart](docs/quickstart.md) |
-| Storage | in-memory only — Postgres adapter is [#1](../../issues) |
+| Storage | Postgres (`DATABASE_URL`) or in-memory; both pass one shared contract suite |
 | Tenant isolation: events and webhooks scoped per merchant | working, tested |
 | Idempotency keys on every write endpoint | working, tested |
 | Merchant dashboard (MRR, subscribers, invoices, webhooks) | working — served at `/dashboard` |
 
-79 tests pass on a clean checkout. Nothing here has handled real money yet.
+94 tests pass on a clean checkout. Nothing here has handled real money yet.
 
 ## Quick start
 
@@ -60,10 +60,26 @@ Requires Node 20+ and pnpm 10+.
 
 ```bash
 pnpm install
-pnpm test          # 79 tests, no network or database needed
+pnpm test          # 94 tests, no network or database needed (Postgres runs in-process via PGlite)
 pnpm typecheck
 pnpm dev:api       # http://localhost:3000, mock executor, in-memory stores
 ```
+
+### Durable storage
+
+Set `DATABASE_URL` and the API and scheduler use Postgres. Migrations run on boot
+and are idempotent. `docker compose up` starts the API wired to Postgres.
+
+Amounts are stored as stroops in `bigint` columns. A unique index on
+`(subscription_id, period_start)` means the database itself refuses a second
+invoice for a billing period, even if two schedulers race on the same tick.
+The adapter depends only on a `query()` method, so `pg.Pool`, `pg.Client` and
+PGlite all work.
+
+The same store contract suite runs against the in-memory adapter, against
+Postgres in-process (PGlite) on every `pnpm test`, and against a real
+Postgres 16 server in CI. It includes three months of real billing with
+retries and doubled ticks.
 
 ### Merchant dashboard
 
@@ -103,6 +119,7 @@ charges end to end with `pnpm testnet:e2e`.
 packages/core       domain model, money in stroops, billing-period arithmetic
 packages/ledger     append-only double-entry ledger
 packages/stellar    payment executors: SEP-41 allowance, and a mock for tests
+packages/postgres   Postgres storage adapter + idempotent migrations
 apps/api            REST API (Fastify)
 apps/scheduler      billing loop + outbound webhook delivery
 docs/adr            architecture decisions, and what was rejected

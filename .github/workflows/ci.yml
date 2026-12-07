@@ -15,6 +15,20 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: recur
+          POSTGRES_PASSWORD: recur
+          POSTGRES_DB: recur
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U recur" --health-interval 5s
+          --health-timeout 3s --health-retries 10
+    env:
+      # The store contract suite also runs against this real Postgres server.
+      DATABASE_URL: postgres://recur:recur@localhost:5432/recur
     strategy:
       fail-fast: false
       matrix:

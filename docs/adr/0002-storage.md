@@ -33,3 +33,14 @@ through three months in milliseconds.
 - `findByPeriod` exists on `InvoiceStore` purely so a retried tick reuses the
   invoice it already raised. Idempotency is a storage-level concern here, and
   it belongs in the port rather than in a lock held in memory.
+
+## Update — Postgres adapter shipped
+
+`@recur/postgres` implements every port and is selected by `DATABASE_URL`.
+The contract suite in `packages/postgres/src/contract.test.ts` runs the same
+assertions against the in-memory adapter, PGlite (real Postgres compiled to
+WASM, in-process, so `pnpm test` still needs no services), and a Postgres 16
+server in CI. The invoice period is now unique at the database level.
+`SELECT … FOR UPDATE SKIP LOCKED` claiming for multiple schedulers is still
+open. Until it lands, run a single scheduler. A racing second scheduler now
+fails on the unique index instead of double-charging.

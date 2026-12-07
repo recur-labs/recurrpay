@@ -1,4 +1,6 @@
-import { createMemoryStores, systemClock } from "@recur/core";
+import { createMemoryStores, systemClock, type Stores } from "@recur/core";
+import { createPostgresStores, migrate } from "@recur/postgres";
+import pg from "pg";
 import { Ledger } from "@recur/ledger";
 import { MockExecutor } from "@recur/stellar";
 import pino from "pino";
@@ -14,7 +16,14 @@ const log = pino({ level: process.env.LOG_LEVEL ?? "info" });
 const TICK_MS = Number(process.env.RECUR_TICK_INTERVAL_MS ?? 60_000);
 
 async function main(): Promise<void> {
-  const stores = createMemoryStores();
+  let stores: Stores;
+  if (process.env.DATABASE_URL) {
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    await migrate(pool);
+    stores = createPostgresStores(pool);
+  } else {
+    stores = createMemoryStores();
+  }
   const ledger = new Ledger();
   const executor = new MockExecutor();
 

@@ -16,6 +16,8 @@ const envSchema = z.object({
     .default("false")
     .transform((v) => v === "true"),
   RECUR_TICK_INTERVAL_MS: z.coerce.number().int().min(1000).default(60_000),
+  /** Postgres connection string. Omit to use in-memory stores. */
+  DATABASE_URL: z.string().url().optional(),
   /** Omit to run against the in-memory mock executor (no network, no keys). */
   STELLAR_RPC_URL: z.string().url().optional(),
   STELLAR_NETWORK_PASSPHRASE: z
