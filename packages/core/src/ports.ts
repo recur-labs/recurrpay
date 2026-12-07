@@ -16,6 +16,7 @@ export interface PlanStore {
   create(plan: Plan): Promise<Plan>;
   get(id: string): Promise<Plan | null>;
   list(merchantId: string): Promise<Plan[]>;
+  update(id: string, patch: Partial<Omit<Plan, "id" | "merchantId">>): Promise<Plan>;
 }
 
 export interface SubscriptionStore {
@@ -44,7 +45,8 @@ export interface InvoiceStore {
 
 export interface EventStore {
   append(event: Event): Promise<Event>;
-  list(limit: number): Promise<Event[]>;
+  /** Most recent first, scoped to one merchant. */
+  list(merchantId: string, limit: number): Promise<Event[]>;
 }
 
 export interface WebhookStore {
@@ -53,12 +55,29 @@ export interface WebhookStore {
   active(): Promise<WebhookEndpoint[]>;
 }
 
+/**
+ * Remembers the response to a write request carrying an `Idempotency-Key`, so
+ * a client retrying after a timeout gets the original result instead of a
+ * second plan or subscription.
+ */
+export interface IdempotencyStore {
+  get(merchantId: string, key: string): Promise<StoredResponse | null>;
+  put(merchantId: string, key: string, response: StoredResponse): Promise<void>;
+}
+
+export interface StoredResponse {
+  readonly fingerprint: string;
+  readonly statusCode: number;
+  readonly body: unknown;
+}
+
 export interface Stores {
   plans: PlanStore;
   subscriptions: SubscriptionStore;
   invoices: InvoiceStore;
   events: EventStore;
   webhooks: WebhookStore;
+  idempotency: IdempotencyStore;
 }
 
 /** Injectable clock so scheduler behaviour is testable without waiting. */

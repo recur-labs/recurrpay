@@ -25,13 +25,14 @@ happened on testnet.
 - Plan upgrade and downgrade endpoints on the existing proration maths
 - Usage-based and metered pricing
 - API keys backed by hashed storage, with rotation
-- Idempotency keys on write endpoints
+- ~~Idempotency keys on write endpoints~~ (shipped)
 - OpenAPI document generated from the Zod schemas
 - A TypeScript client SDK
 
 ## v0.4 — operator-usable
 
-- Merchant dashboard: subscriptions, invoices, failed charges, webhook attempts
+- ~~Merchant dashboard: subscriptions, invoices, failed charges~~ (shipped at
+  `/dashboard`); webhook delivery attempts still to come
 - Payer-facing page showing allowance state, with a revoke button
 - Multi-asset plans and a path-payment settlement option
 - CSV export and a reconciliation report against Horizon

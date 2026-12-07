@@ -169,8 +169,9 @@ describe("runBillingCycle", () => {
 
   it("emits the events a merchant integration needs", async () => {
     await runBillingCycle(deps);
-    const events = await stores.events.list(10);
+    const events = await stores.events.list(plan.merchantId, 10);
     expect(events.map((e) => e.type)).toEqual(["invoice.paid", "invoice.created"]);
+    expect(await stores.events.list("mrc_someone_else", 10)).toEqual([]);
   });
 
   it("skips subscriptions whose plan has been archived", async () => {

@@ -128,3 +128,22 @@ export function describeCycle(cycle: BillingCycle): string {
     ? `every ${unit[cycle.interval]}`
     : `every ${cycle.intervalCount} ${unit[cycle.interval]}s`;
 }
+
+/**
+ * Normalises a plan price to a monthly figure, in stroops, for MRR reporting.
+ * Integer arithmetic only: weeks and days use the 52-week and 365-day year, and
+ * the result rounds toward zero, so MRR never overstates revenue.
+ */
+export function monthlyStroops(stroops: bigint, cycle: BillingCycle): bigint {
+  const n = BigInt(cycle.intervalCount);
+  switch (cycle.interval) {
+    case "month":
+      return stroops / n;
+    case "year":
+      return stroops / (12n * n);
+    case "week":
+      return (stroops * 52n) / (12n * n);
+    case "day":
+      return (stroops * 365n) / (12n * n);
+  }
+}

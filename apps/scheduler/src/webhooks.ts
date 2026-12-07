@@ -122,5 +122,7 @@ export function subscribers(
   endpoints: readonly WebhookEndpoint[],
   event: Event,
 ): WebhookEndpoint[] {
-  return endpoints.filter((e) => e.active && e.types.includes(event.type));
+  return endpoints.filter(
+    (e) => e.active && e.merchantId === event.merchantId && e.types.includes(event.type),
+  );
 }

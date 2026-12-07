@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node -e \"require('fs').cpSync('src/public','dist/public',{recursive:true})\"",
     "dev": "node --experimental-strip-types src/main.ts",
     "start": "node dist/main.js",
     "clean": "rm -rf dist tsconfig.tsbuildinfo"

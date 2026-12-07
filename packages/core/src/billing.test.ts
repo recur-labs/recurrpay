@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, firstPeriod, nextRetryAt, prorate } from "./billing.js";
+import { advance, firstPeriod, monthlyStroops, nextRetryAt, prorate } from "./billing.js";
 import { NATIVE, formatAmount, parseAmount } from "./money.js";
 
 const iso = (d: Date) => d.toISOString();
@@ -113,5 +113,19 @@ describe("nextRetryAt", () => {
     expect(iso(nextRetryAt(failedAt, 2)!)).toBe("2026-01-04T00:00:00.000Z");
     expect(iso(nextRetryAt(failedAt, 3)!)).toBe("2026-01-06T00:00:00.000Z");
     expect(nextRetryAt(failedAt, 4)).toBeNull();
+  });
+});
+
+describe("monthlyStroops", () => {
+  it("normalises every cycle to a monthly amount", () => {
+    expect(monthlyStroops(120n, { interval: "month", intervalCount: 1 })).toBe(120n);
+    expect(monthlyStroops(120n, { interval: "month", intervalCount: 3 })).toBe(40n);
+    expect(monthlyStroops(120n, { interval: "year", intervalCount: 1 })).toBe(10n);
+    expect(monthlyStroops(12n, { interval: "week", intervalCount: 1 })).toBe(52n);
+    expect(monthlyStroops(12n, { interval: "day", intervalCount: 1 })).toBe(365n);
+  });
+
+  it("rounds toward zero rather than overstating revenue", () => {
+    expect(monthlyStroops(10n, { interval: "month", intervalCount: 3 })).toBe(3n);
   });
 });
