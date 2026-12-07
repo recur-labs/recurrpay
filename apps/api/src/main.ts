@@ -1,4 +1,6 @@
-import { createMemoryStores, systemClock } from "@recur/core";
+import { createMemoryStores, systemClock, type Stores } from "@recur/core";
+import { createPostgresStores, migrate } from "@recur/postgres";
+import pg from "pg";
 import { Ledger } from "@recur/ledger";
 import {
   MockExecutor,
@@ -17,7 +19,16 @@ import { loadConfig, usesLiveNetwork } from "./config.js";
  */
 async function main(): Promise<void> {
   const config = loadConfig();
-  const stores = createMemoryStores();
+  let stores: Stores;
+  if (config.DATABASE_URL) {
+    const pool = new pg.Pool({ connectionString: config.DATABASE_URL });
+    await migrate(pool);
+    stores = createPostgresStores(pool);
+    console.log("[recur] storage: postgres");
+  } else {
+    stores = createMemoryStores();
+    console.warn("[recur] storage: in-memory (set DATABASE_URL for Postgres)");
+  }
   const ledger = new Ledger();
 
   let executor: PaymentExecutor;

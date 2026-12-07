@@ -12,8 +12,8 @@ ledger, signed webhooks, REST API, 66 tests green with no external services.
 The point of v0.2 is that a charge survives a crash and can be shown to have
 happened on testnet.
 
-- Postgres adapter behind the existing store ports, running the same suite
-- Unique index on `(subscription_id, period_start)`
+- ~~Postgres adapter behind the existing store ports, running the same suite~~ (shipped)
+- ~~Unique index on `(subscription_id, period_start)`~~ (shipped)
 - `SELECT … FOR UPDATE SKIP LOCKED` so two schedulers are safe
 - Testnet end-to-end: `approve` → three monthly `transfer_from` charges, with
   the transaction hashes in the README

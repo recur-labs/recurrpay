@@ -22,6 +22,8 @@
     "@recur/core": "workspace:*",
     "@recur/ledger": "workspace:*",
     "@recur/stellar": "workspace:*",
-    "pino": "^9.5.0"
+    "pino": "^9.5.0",
+    "@recur/postgres": "workspace:*",
+    "pg": "^8.13.1"
   }
 }

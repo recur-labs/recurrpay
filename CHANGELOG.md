@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added — durable storage
+- `@recur/postgres`: Postgres adapter for every store port, selected with
+  `DATABASE_URL` in the API and scheduler; idempotent migrations on boot.
+- Unique index on `(subscription_id, period_start)`: the database refuses a
+  second invoice for a period.
+- Shared store contract suite run against memory, PGlite and (in CI) a real
+  Postgres 16 server, including three months of billing with retries.
+- `docker compose up` now runs the API against Postgres.
+- Test count: 79 → 94.
+
 ### Security
 - **Events and webhooks are now isolated per merchant.** Previously every
   event was stored without an owner, so `GET /v1/events` returned all

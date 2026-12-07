@@ -9,6 +9,7 @@
   "references": [
     { "path": "../../packages/core" },
     { "path": "../../packages/ledger" },
-    { "path": "../../packages/stellar" }
+    { "path": "../../packages/stellar" },
+    { "path": "../../packages/postgres" }
   ]
 }

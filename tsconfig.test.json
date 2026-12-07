@@ -11,6 +11,7 @@
       "@recur/core": ["packages/core/src/index.ts"],
       "@recur/ledger": ["packages/ledger/src/index.ts"],
       "@recur/stellar": ["packages/stellar/src/index.ts"],
+      "@recur/postgres": ["packages/postgres/src/index.ts"],
       "@recur/scheduler": ["apps/scheduler/src/index.ts"]
     }
   },
