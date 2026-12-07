@@ -10,6 +10,11 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+  /** Seed sample plans, subscribers and charges (mock executor only). */
+  RECUR_DEMO: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
   RECUR_TICK_INTERVAL_MS: z.coerce.number().int().min(1000).default(60_000),
   /** Omit to run against the in-memory mock executor (no network, no keys). */
   STELLAR_RPC_URL: z.string().url().optional(),

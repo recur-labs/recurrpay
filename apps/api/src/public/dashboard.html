@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recur · Merchant dashboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Cpath d='M10 21a7 7 0 1 1 12-5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Cpath d='M22 11v5h-5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0b0d12; --panel: #12151d; --panel-2: #181c26; --line: #232838;
+    --text: #e8eaf1; --muted: #8b91a5; --accent: #7c5cff; --accent-2: #a48bff;
+    --ok: #3ecf8e; --warn: #f5b74f; --bad: #ff6b6b; --info: #5cc8ff;
+    --radius: 12px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+  a { color: var(--accent-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  header {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px;
+    padding: 14px 28px; background: rgba(11,13,18,.85); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), #4f8bff); display: grid; place-items: center; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-weight: 500; }
+  .spacer { flex: 1; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 7px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+  nav button[aria-selected="true"] { background: var(--panel-2); color: var(--text); }
+  nav button:hover { color: var(--text); }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.02em; }
+  h2 { font-size: 15px; margin: 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .grid { display: grid; gap: 16px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .kpi { padding: 18px 20px; }
+  .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  .kpi .value { font-size: 26px; font-weight: 650; margin-top: 6px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .kpi .hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .card-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 11px 18px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: var(--panel-2); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .s-active, .s-paid { color: var(--ok); background: rgba(62,207,142,.12); }
+  .s-trialing, .s-open { color: var(--info); background: rgba(92,200,255,.12); }
+  .s-past_due { color: var(--warn); background: rgba(245,183,79,.12); }
+  .s-canceled, .s-failed, .s-ended, .s-voided, .s-archived { color: var(--bad); background: rgba(255,107,107,.12); }
+  .muted { color: var(--muted); }
+  .empty { padding: 36px 18px; text-align: center; color: var(--muted); }
+  .btn {
+    font: inherit; border-radius: 8px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text);
+  }
+  .btn:hover { border-color: #353c52; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: white; font-weight: 550; }
+  .btn.primary:hover { background: #6b4bf0; }
+  .btn.danger { color: var(--bad); }
+  .btn.small { padding: 4px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  input, select {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 11px; width: 100%;
+  }
+  input:focus, select:focus { outline: 2px solid rgba(124,92,255,.45); border-color: var(--accent); }
+  label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+  form.inline { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .connect { max-width: 440px; margin: 10vh auto; padding: 32px; }
+  .connect form { display: grid; gap: 14px; margin-top: 20px; }
+  .error { color: var(--bad); font-size: 13px; min-height: 18px; }
+  .feed { list-style: none; margin: 0; padding: 0; }
+  .feed li { display: flex; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--line); align-items: center; }
+  .feed li:last-child { border-bottom: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .toast { position: fixed; right: 24px; bottom: 24px; padding: 12px 16px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0,0,0,.4); opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+  .two { grid-template-columns: 1.4fr 1fr; }
+  .bar { height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .4s; }
+  .secret { padding: 14px 18px; border-bottom: 1px solid var(--line); background: rgba(124,92,255,.08); display: grid; gap: 6px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) {
+    .two { grid-template-columns: 1fr; }
+    form.inline { grid-template-columns: 1fr 1fr; }
+    header { flex-wrap: wrap; padding: 12px 16px; }
+    main { padding: 18px; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 32 32"><path d="M10 21a7 7 0 1 1 12-5" stroke="white" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M22 11v5h-5" stroke="white" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    Recur <span class="pill" id="network">Stellar</span>
+  </div>
+  <nav id="tabs" role="tablist" hidden>
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="subscriptions">Subscriptions</button>
+    <button role="tab" data-tab="plans">Plans</button>
+    <button role="tab" data-tab="invoices">Invoices</button>
+    <button role="tab" data-tab="developers">Developers</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="muted mono hide-sm" id="who"></span>
+  <button class="btn small" id="logout" hidden>Disconnect</button>
+</header>
+
+<section id="connect" class="card connect">
+  <h1>Merchant dashboard</h1>
+  <p class="muted">Paste a Recur API key to see your plans, subscribers and on-chain charges. The key is kept in this browser tab only and sent only to this Recur server.</p>
+  <form id="connect-form">
+    <label>API key <input id="key" type="password" autocomplete="off" placeholder="sk_test_…" required></label>
+    <button class="btn primary" type="submit">Open dashboard</button>
+    <div class="error" id="connect-error" role="alert"></div>
+  </form>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">Running locally? The default development key is <code>sk_test_local</code>.</p>
+</section>
+
+<main id="app" hidden>
+  <section data-panel="overview">
+    <h1>Overview</h1>
+    <p class="sub">Recurring revenue settled on Stellar through SEP-41 allowances.</p>
+    <div class="grid kpis">
+      <div class="card kpi"><div class="label">Monthly recurring revenue</div><div class="value" id="k-mrr">–</div><div class="hint">active + past-due subscribers</div></div>
+      <div class="card kpi"><div class="label">Paying subscribers</div><div class="value" id="k-active">–</div><div class="hint" id="k-active-hint"></div></div>
+      <div class="card kpi"><div class="label">Collection rate</div><div class="value" id="k-rate">–</div><div class="bar"><i id="k-rate-bar"></i></div></div>
+      <div class="card kpi"><div class="label">Collected on-chain</div><div class="value" id="k-collected">–</div><div class="hint" id="k-invoices"></div></div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>Recent charges</h2><div class="spacer"></div><button class="btn small" data-goto="invoices">View all</button></div>
+        <table><tbody id="recent-invoices"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Activity</h2></div>
+        <ul class="feed" id="events"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section data-panel="subscriptions" hidden>
+    <h1>Subscriptions</h1>
+    <p class="sub">Each subscriber approved a capped, expiring allowance. Cancelling stops future charges at once.</p>
+    <div class="card">
+      <div class="card-head">
+        <h2>All subscriptions</h2><div class="spacer"></div>
+        <select id="sub-filter" style="width:auto" aria-label="Filter by status">
+          <option value="">All statuses</option><option value="active">Active</option><option value="trialing">Trialing</option>
+          <option value="past_due">Past due</option><option value="canceled">Canceled</option>
+        </select>
+      </div>
+      <table>
+        <thead><tr><th>Subscriber</th><th>Plan</th><th>Status</th><th class="num">Amount</th><th class="hide-sm">Next charge</th><th></th></tr></thead>
+        <tbody id="subs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-panel="plans" hidden>
+    <h1>Plans</h1>
+    <p class="sub">Prices are held in stroops (7 decimals) end to end: no floating point ever touches a balance.</p>
+    <div class="card">
+      <div class="card-head"><h2>New plan</h2></div>
+      <form class="inline" id="plan-form">
+        <label>Name <input name="name" required maxlength="120" placeholder="Pro monthly"></label>
+        <label>Amount <input name="amount" required pattern="\d+(\.\d{1,7})?" placeholder="10.00"></label>
+        <label>Asset <input name="code" required value="USDC" maxlength="12"></label>
+        <label>Every <input name="count" type="number" min="1" max="365" value="1" required></label>
+        <label>Interval <select name="interval"><option>month</option><option>week</option><option>day</option><option>year</option></select></label>
+        <label>Trial days <input name="trial" type="number" min="0" max="365" value="0"></label>
+        <button class="btn primary" type="submit">Create</button>
+        <label style="grid-column:1/-1">Asset issuer (leave empty for native XLM) <input name="issuer" pattern="G[A-Z2-7]{55}" placeholder="G…"></label>
+      </form>
+      <table>
+        <thead><tr><th>Plan</th><th class="num">Price</th><th>Billing</th><th>Trial</th><th>Status</th><th></th></tr></thead>
+        <tbody id="plans"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-panel="invoices" hidden>
+    <h1>Invoices</h1>
+    <p class="sub">Every paid invoice links to the transaction that settled it on Stellar Expert.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Invoice</th><th>Status</th><th class="num">Amount</th><th class="hide-sm">Period</th><th class="num">Attempts</th><th>Transaction</th></tr></thead>
+        <tbody id="invoices"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-panel="developers" hidden>
+    <h1>Developers</h1>
+    <p class="sub">Signed webhooks (<code>recur-signature</code>, HMAC-SHA256 over <code>timestamp.body</code>) for every billing outcome.</p>
+    <div class="card">
+      <div class="card-head"><h2>Webhook endpoints</h2></div>
+      <form class="inline" id="hook-form" style="grid-template-columns: 1fr auto">
+        <label>Endpoint URL <input name="url" type="url" required placeholder="https://example.com/recur/webhooks"></label>
+        <button class="btn primary" type="submit">Add endpoint</button>
+      </form>
+      <div id="hook-secret" class="secret" hidden></div>
+      <table><thead><tr><th>URL</th><th>Events</th><th>Status</th></tr></thead><tbody id="hooks"></tbody></table>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const KEY_STORE = "recur.apiKey";
+  const ALL_EVENTS = ["subscription.created", "subscription.canceled", "invoice.created", "invoice.paid", "invoice.failed", "subscription.past_due"];
+  const EVENT_COLORS = { "invoice.paid": "var(--ok)", "invoice.failed": "var(--bad)", "subscription.past_due": "var(--warn)", "subscription.canceled": "var(--bad)" };
+  let apiKey = sessionStorage.getItem(KEY_STORE);
+  let explorerNet = "testnet";
+
+  async function api(path, options = {}) {
+    const headers = { "x-api-key": apiKey };
+    if (options.body !== undefined) {
+      headers["content-type"] = "application/json";
+      // Safe to retry: the server replays the first response for the same key.
+      headers["idempotency-key"] = crypto.randomUUID();
+    }
+    const res = await fetch(path, { method: options.method || "GET", headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const issues = json.issues && json.issues.map((i) => i.path.join(".") + ": " + i.message).join("; ");
+      const error = new Error(json.message || issues || json.error || res.statusText);
+      error.status = res.status;
+      throw error;
+    }
+    return json;
+  }
+
+  // Every value from the API goes in through textContent, never innerHTML.
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") node.className = v;
+      else if (k === "on") for (const [e, fn] of Object.entries(v)) node.addEventListener(e, fn);
+      else if (v !== undefined && v !== null) node.setAttribute(k, v);
+    }
+    for (const c of children) if (c !== null && c !== undefined) node.append(c instanceof Node ? c : String(c));
+    return node;
+  }
+  const badge = (status) => el("span", { class: "badge s-" + status }, status.replace("_", " "));
+  const short = (s, n = 6) => (s && s.length > n + 6 ? s.slice(0, n) + "…" + s.slice(-4) : s || "");
+  // maxDecimals rounds for headline figures; tables show the exact amount.
+  const fmtAmount = (amount, asset, maxDecimals = 7) => {
+    let [whole, frac = ""] = String(amount).split(".");
+    if (frac.length > maxDecimals) frac = frac.slice(0, maxDecimals);
+    const decimals = frac.replace(/0+$/, "").padEnd(2, "0");
+    return BigInt(whole).toLocaleString() + "." + decimals + " " + (asset ? asset.code : "");
+  };
+  const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const ago = (iso) => {
+    const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + "m ago";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    return Math.floor(s / 86400) + "d ago";
+  };
+  const cycleText = (c) => (c.intervalCount === 1 ? "every " + c.interval : "every " + c.intervalCount + " " + c.interval + "s");
+  const txLink = (hash) => hash && explorerNet === "mock"
+    ? el("span", { class: "mono muted", title: "mock executor: not on chain" }, short(hash, 8))
+    : hash
+    ? el("a", { class: "mono", href: "https://stellar.expert/explorer/" + explorerNet + "/tx/" + encodeURIComponent(hash), target: "_blank", rel: "noopener noreferrer" }, short(hash, 8) + " ↗")
+    : el("span", { class: "muted" }, "—");
+  function fill(tbody, rows, emptyText, cols) {
+    tbody.replaceChildren(...(rows.length ? rows : [el("tr", {}, el("td", { class: "empty", colspan: cols }, emptyText))]));
+  }
+  function toast(message, bad) {
+    const t = $("#toast");
+    t.textContent = message;
+    t.style.borderColor = bad ? "var(--bad)" : "var(--line)";
+    t.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove("show"), 2800);
+  }
+  async function act(button, fn) {
+    button.disabled = true;
+    try { await fn(); } catch (err) { toast(err.message, true); } finally { button.disabled = false; }
+  }
+
+  async function loadOverview() {
+    const [stats, invoices, events] = await Promise.all([api("/v1/stats"), api("/v1/invoices?limit=6"), api("/v1/events?limit=12")]);
+    const join = (list) => (list.length ? list.map((m) => fmtAmount(m.amount, m.asset, 2)).join(" · ") : "0.00");
+    $("#k-mrr").textContent = join(stats.mrr);
+    $("#k-active").textContent = stats.subscriptions.active + stats.subscriptions.past_due;
+    $("#k-active-hint").textContent = stats.subscriptions.trialing + " trialing · " + stats.subscriptions.past_due + " past due";
+    const rate = stats.collectionRate;
+    $("#k-rate").textContent = rate === null ? "–" : (rate * 100).toFixed(1) + "%";
+    $("#k-rate-bar").style.width = rate === null ? "0" : rate * 100 + "%";
+    $("#k-collected").textContent = join(stats.collected);
+    $("#k-invoices").textContent = stats.invoices.paid + " paid · " + stats.invoices.failed + " failed · " + stats.invoices.open + " open";
+
+    fill($("#recent-invoices"), invoices.data.map((i) => el("tr", {},
+      el("td", {}, badge(i.status)),
+      el("td", { class: "num" }, fmtAmount(i.amount, i.asset)),
+      el("td", { class: "muted hide-sm" }, fmtDate(i.periodStart)),
+      el("td", {}, txLink(i.txHash)))), "No charges yet. The scheduler bills each subscription when its period ends.", 4);
+
+    $("#events").replaceChildren(...(events.data.length ? events.data.map((e) => el("li", {},
+      el("span", { class: "dot", style: "background:" + (EVENT_COLORS[e.type] || "var(--info)") }),
+      el("code", {}, e.type),
+      el("span", { class: "spacer" }),
+      el("span", { class: "muted", title: e.created }, ago(e.created)))) : [el("li", { class: "empty" }, "No activity yet.")]));
+  }
+
+  async function loadSubscriptions() {
+    const status = $("#sub-filter").value;
+    const res = await api("/v1/subscriptions" + (status ? "?status=" + encodeURIComponent(status) : ""));
+    fill($("#subs"), res.data.map((s) => {
+      const cancel = s.status === "canceled" ? null : el("button", { class: "btn small danger" }, "Cancel");
+      if (cancel) cancel.addEventListener("click", () => {
+        if (!confirm("Cancel this subscription? No further charges will be attempted.")) return;
+        act(cancel, async () => {
+          await api("/v1/subscriptions/" + encodeURIComponent(s.id) + "/cancel", { method: "POST", body: {} });
+          toast("Subscription canceled");
+          await loadSubscriptions();
+        });
+      });
+      return el("tr", {},
+        el("td", { class: "mono", title: s.payer }, short(s.payer)),
+        el("td", {}, s.planName),
+        el("td", {}, badge(s.status)),
+        el("td", { class: "num" }, fmtAmount(s.amount, s.asset)),
+        el("td", { class: "muted hide-sm" }, s.status === "canceled" ? "—" : fmtDate(s.currentPeriodEnd)),
+        el("td", { class: "num" }, cancel));
+    }), status ? "No subscriptions with this status." : "No subscriptions yet. Create one with POST /v1/subscriptions.", 6);
+  }
+
+  async function loadPlans() {
+    const res = await api("/v1/plans");
+    fill($("#plans"), res.data.map((p) => {
+      const archive = p.active ? el("button", { class: "btn small" }, "Archive") : null;
+      if (archive) archive.addEventListener("click", () => {
+        if (!confirm("Archive “" + p.name + "”? New sign-ups stop and existing subscribers are no longer billed.")) return;
+        act(archive, async () => {
+          await api("/v1/plans/" + encodeURIComponent(p.id) + "/archive", { method: "POST", body: {} });
+          toast("Plan archived");
+          await loadPlans();
+        });
+      });
+      return el("tr", {},
+        el("td", {}, el("div", {}, p.name), el("div", { class: "muted mono" }, p.id)),
+        el("td", { class: "num" }, fmtAmount(p.amount, p.asset)),
+        el("td", {}, cycleText(p.cycle)),
+        el("td", {}, p.trialDays ? p.trialDays + " days" : el("span", { class: "muted" }, "—")),
+        el("td", {}, badge(p.active ? "active" : "archived")),
+        el("td", { class: "num" }, archive));
+    }), "No plans yet. Create your first one above.", 6);
+  }
+
+  async function loadInvoices() {
+    const res = await api("/v1/invoices?limit=200");
+    fill($("#invoices"), res.data.map((i) => el("tr", {},
+      el("td", { class: "mono", title: i.id }, short(i.id, 8)),
+      el("td", { title: i.failureReason || "" }, badge(i.status)),
+      el("td", { class: "num" }, fmtAmount(i.amount, i.asset)),
+      el("td", { class: "muted hide-sm" }, fmtDate(i.periodStart) + " → " + fmtDate(i.periodEnd)),
+      el("td", { class: "num" }, i.attempts),
+      el("td", {}, txLink(i.txHash)))), "No invoices yet.", 6);
+  }
+
+  async function loadHooks() {
+    const res = await api("/v1/webhooks");
+    fill($("#hooks"), res.data.map((h) => el("tr", {},
+      el("td", { class: "mono" }, h.url),
+      el("td", { class: "muted" }, h.types.length === ALL_EVENTS.length ? "all events" : h.types.join(", ")),
+      el("td", {}, badge(h.active ? "active" : "canceled")))), "No endpoints yet.", 3);
+  }
+
+  const loaders = { overview: loadOverview, subscriptions: loadSubscriptions, plans: loadPlans, invoices: loadInvoices, developers: loadHooks };
+  let current = "overview";
+  async function show(tab) {
+    current = tab;
+    for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+    for (const p of document.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== tab;
+    history.replaceState(null, "", "#" + tab);
+    try { await loaders[tab](); }
+    catch (err) { if (err.status === 401) return disconnect("That key was rejected."); toast(err.message, true); }
+  }
+
+  function disconnect(message) {
+    sessionStorage.removeItem(KEY_STORE);
+    apiKey = null;
+    $("#app").hidden = true; $("#tabs").hidden = true; $("#logout").hidden = true;
+    $("#who").textContent = "";
+    $("#connect").hidden = false;
+    $("#connect-error").textContent = message || "";
+  }
+
+  async function connect(key) {
+    apiKey = key;
+    try { await api("/v1/stats"); }
+    catch (err) { return disconnect(err.status === 401 ? "That key was rejected." : err.message); }
+    sessionStorage.setItem(KEY_STORE, key);
+    $("#connect").hidden = true; $("#app").hidden = false; $("#tabs").hidden = false; $("#logout").hidden = false;
+    $("#who").textContent = key.slice(0, 8) + "…";
+    const initial = location.hash.slice(1);
+    show(loaders[initial] ? initial : "overview");
+  }
+
+  fetch("/health").then((r) => r.json()).then((h) => {
+    if (!h.network) return;
+    $("#network").textContent = h.network === "mock" ? "mock executor" : "Stellar " + h.network;
+    explorerNet = h.network === "mock" ? "mock" : h.network === "mainnet" ? "public" : "testnet";
+  }).catch(() => {});
+
+  $("#connect-form").addEventListener("submit", (e) => { e.preventDefault(); connect($("#key").value.trim()); });
+  $("#logout").addEventListener("click", () => disconnect());
+  $("#tabs").addEventListener("click", (e) => { if (e.target.dataset.tab) show(e.target.dataset.tab); });
+  document.addEventListener("click", (e) => { if (e.target.dataset && e.target.dataset.goto) show(e.target.dataset.goto); });
+  $("#sub-filter").addEventListener("change", () => loadSubscriptions().catch((err) => toast(err.message, true)));
+
+  $("#plan-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const issuer = String(f.get("issuer") || "").trim();
+    act(e.submitter, async () => {
+      await api("/v1/plans", { method: "POST", body: {
+        name: f.get("name"),
+        amount: f.get("amount"),
+        asset: issuer ? { code: f.get("code"), issuer } : { code: f.get("code") },
+        cycle: { interval: f.get("interval"), intervalCount: Number(f.get("count")) },
+        trialDays: Number(f.get("trial") || 0),
+      } });
+      e.target.reset();
+      toast("Plan created");
+      await loadPlans();
+    });
+  });
+
+  $("#hook-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = new FormData(e.target).get("url");
+    act(e.submitter, async () => {
+      const res = await api("/v1/webhooks", { method: "POST", body: { url, types: ALL_EVENTS } });
+      const box = $("#hook-secret");
+      box.replaceChildren(el("div", { class: "muted" }, "Signing secret. Copy it now: it is not shown again."), el("code", {}, res.secret));
+      box.hidden = false;
+      e.target.reset();
+      await loadHooks();
+    });
+  });
+
+  setInterval(() => { if (apiKey && !document.hidden && current === "overview") loadOverview().catch(() => {}); }, 15000);
+  if (apiKey) connect(apiKey);
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import {
 } from "@recur/stellar";
 import { runBillingCycle, deliver, subscribers } from "@recur/scheduler";
 import { buildServer } from "./server.js";
+import { seedDemo } from "./demo.js";
 import { loadConfig, usesLiveNetwork } from "./config.js";
 
 /**
@@ -33,7 +34,19 @@ async function main(): Promise<void> {
     );
   }
 
-  const app = buildServer({ stores, clock: systemClock, apiKeys: config.apiKeys });
+  const live = usesLiveNetwork(config);
+  const network = !live
+    ? "mock"
+    : config.STELLAR_NETWORK_PASSPHRASE.startsWith("Public Global")
+      ? "mainnet"
+      : "testnet";
+  const app = buildServer({ stores, clock: systemClock, apiKeys: config.apiKeys, network });
+
+  if (config.RECUR_DEMO && executor instanceof MockExecutor) {
+    const merchantId = [...config.apiKeys.values()][0]!;
+    await seedDemo({ stores, ledger, executor, merchantId });
+    console.log("[recur] seeded demo data for", merchantId);
+  }
 
   if (config.RECUR_EMBEDDED_SCHEDULER) {
     const timer = setInterval(() => {
@@ -56,6 +69,7 @@ async function main(): Promise<void> {
 
   await app.listen({ port: config.PORT, host: config.HOST });
   console.log(`[recur] api listening on ${config.HOST}:${config.PORT}`);
+  console.log(`[recur] dashboard: http://localhost:${config.PORT}/dashboard`);
 }
 
 main().catch((error: unknown) => {
